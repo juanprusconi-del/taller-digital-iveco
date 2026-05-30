@@ -1,0 +1,86 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: taller-db
+    environment:
+      POSTGRES_USER: taller
+      POSTGRES_PASSWORD: taller123
+      POSTGRES_DB: taller_iveco
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - taller-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: taller-redis
+    ports:
+      - '6379:6379'
+    networks:
+      - taller-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: taller-backend
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://taller:taller123@postgres:5432/taller_iveco
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-secret-key-change-in-production
+    ports:
+      - '5000:5000'
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    networks:
+      - taller-network
+
+  frontend-admin:
+    build:
+      context: ./frontend-admin
+      dockerfile: Dockerfile
+    container_name: taller-admin
+    ports:
+      - '3000:3000'
+    environment:
+      VITE_API_URL: http://localhost:5000
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend-admin:/app
+      - /app/node_modules
+    networks:
+      - taller-network
+
+  frontend-client:
+    build:
+      context: ./frontend-client
+      dockerfile: Dockerfile
+    container_name: taller-client
+    ports:
+      - '3001:3000'
+    environment:
+      VITE_API_URL: http://localhost:5000
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend-client:/app
+      - /app/node_modules
+    networks:
+      - taller-network
+
+volumes:
+  postgres_data:
+
+networks:
+  taller-network:
+    driver: bridge
